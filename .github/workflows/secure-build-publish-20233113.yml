@@ -80,6 +80,11 @@ jobs:
           gh_digest=$(awk '/digest: sha256:/ {print $3}' "$RUNNER_TEMP/gh.push")
           ar_digest=$(awk '/digest: sha256:/ {print $3}' "$RUNNER_TEMP/ar.push")
           [[ "$gh_digest" =~ ^sha256:[a-f0-9]{64}$ && "$gh_digest" == "$ar_digest" ]]
+          for image in "$GH_IMAGE" "$AR_IMAGE"; do
+            remote=$(docker buildx imagetools inspect "$image:$TAG" | awk '$1 == "Digest:" {print $2; exit}')
+            [[ "$remote" == "$ar_digest" ]]
+            echo "$image:$TAG -> $remote"
+          done
           echo "image digest = $ar_digest"
       - name: End registry sessions
         if: always()
