@@ -1,0 +1,15 @@
+FROM python:3.14-slim AS builder
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN grep -Ev '^(pytest|ruff|httpx)' /tmp/requirements.txt > /tmp/runtime.txt && python -m venv --without-pip /opt/venv && python -m pip --python /opt/venv install --no-cache-dir --no-compile -r /tmp/runtime.txt
+
+FROM python:3.14-slim AS final
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:$PATH"
+WORKDIR /app
+RUN groupadd -g 10001 todo && useradd -u 10001 -g 10001 -M -d /etc/todos -s /usr/sbin/nologin todo && install -d -o 10001 -g 10001 -m 0700 /etc/todos
+COPY --from=builder /opt/venv /opt/venv
+COPY backend/src/ ./src/
+USER 10001:10001
+LABEL org.opencontainers.image.source="https://github.com/jimin1203/todo-final-20233113" student-id="20233113"
+EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=45s --retries=3 CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/api/greeting',timeout=2).close()"]
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "3000"]
